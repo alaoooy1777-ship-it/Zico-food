@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>واجهة المطبخ - فلافل زيكو</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #f59e0b;
+      --success: #22c55e;
+      --info: #3b82f6;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .alert-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid var(--accent);
+      color: #fde68a;
+      padding: 12px 16px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      font-weight: 700;
+    }
+    .alert-banner.show {
+      display: flex;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .btn-accept {
+      background-color: var(--info);
+      color: #fff;
+    }
+    .btn-prep {
+      background-color: var(--accent);
+      color: #0f172a;
+    }
+    .btn-complete {
+      background-color: var(--success);
+      color: #052e16;
+    }
+    .btn-sound {
+      background-color: #334155;
+      color: #fff;
+    }
+    .orders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .order-card {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background-color: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+    }
+    .badge.prep {
+      background-color: rgba(245, 158, 11, 0.22);
+      color: #fde68a;
+    }
+    .badge.done {
+      background-color: rgba(34, 197, 94, 0.22);
+      color: #86efac;
+    }
+    .notes-box {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background-color: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      font-weight: 700;
+      font-size: 0.86rem;
+    }
+    .order-items {
+      background-color: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.88rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .order-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .box {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .form-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .form-row input {
+      flex: 1;
+      min-width: 150px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: #0f172a;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="mainContainer">
+    <div class="header">
+      <div>
+        <h1>واجهة المطبخ</h1>
+        <p style="color: var(--muted); font-size: 0.88rem;">إشعار صوتي فوري عند وصول طلبات الزبائن وتحديث الحالة</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sound" id="testSoundBtn">اختبار / تفعيل الصوت</button>
+        <a href="admin.html" class="btn btn-sound" style="text-decoration:none;">لوحة الإدارة</a>
+      </div>
+    </div>
+
+    <div class="alert-banner" id="kitchenAlert">
+      <span id="kitchenAlertText">وصل طلب جديد من الزبون!</span>
+      <button type="button" class="btn btn-sound" id="dismissAlertBtn">إيقاف التنبيه</button>
+    </div>
+
+    <h2 style="margin-bottom: 10px; font-size: 1.08rem;">الطلبات الواردة</h2>
+    <section class="orders-grid" id="ordersGrid"></section>
+
+    <section class="box">
+      <h2 style="font-size: 1.05rem;">إضافة صنف جديد للقائمة</h2>
+      <div class="form-row">
+        <input type="text" id="kItemName" placeholder="اسم الصنف (مثال: كبة)" />
+        <input type="number" id="kItemPrice" placeholder="السعر بالدينار (مثال: 1000)" />
+        <input type="text" id="kItemCat" placeholder="القسم (اختياري)" />
+        <button type="button" class="btn btn-prep" id="kAddItemBtn">إضافة الصنف</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://qwhirdyxxkejqnahpksj.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_WOSkHAevQhkMGM_gL-yQBA_V9LppJLC";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let knownOrderIds = new Set();
+    let audioCtx = null;
+    let ringInterval = null;
+    let hasLoadedInitialOrders = false;
+
+    function unlockAudio() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playChimeTone() {
+      unlockAudio();
+      if (!audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const notes = [784, 1046.5, 1318.5];
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.25, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    function startRingingAlert(order) {
+      const banner = document.getElementById("kitchenAlert");
+      const text = document.getElementById("kitchenAlertText");
+      text.textContent = `طلب جديد (${order.id}) — هاتف: ${order.phone} — العنوان: ${order.address}`;
+      banner.classList.add("show");
+      playChimeTone();
+
+      if (ringInterval) clearInterval(ringInterval);
+      let count = 0;
+      ringInterval = setInterval(() => {
+        count += 1;
+        playChimeTone();
+        if (count >= 4) {
+          clearInterval(ringInterval);
+          ringInterval = null;
+        }
+      }, 2200);
+    }
+
+    function stopRingingAlert() {
+      if (ringInterval) {
+        clearInterval(ringInterval);
+        ringInterval = null;
+      }
+      document.getElementById("kitchenAlert").classList.remove("show");
+    }
+
+    function formatIQD(amount) {
+      return `${Number(amount || 0).toLocaleString("en-US")} دينار`;
+    }
+
+    async function fetchOrdersFromCloud() {
+      const { data, error } = await sb
+        .from("orders")
+        .select("*")
+        .order("inserted_at", { ascending: false });
+
+      if (error || !Array.isArray(data)) return [];
+      return data.map((r) => ({
+        id: r.id,
+        customerName: r.customer_name || "زبون",
+        phone: r.phone,
+        address: r.address,
+        notes: r.notes || "",
+        items: Array.isArray(r.items) ? r.items : [],
+        total: r.total,
+        status: r.status || "القبول",
+        createdAt: r.created_at || ""
+      }));
+    }
+
+    async function updateOrderStatus(orderId, status) {
+      await sb.from("orders").update({ status }).eq("id", orderId);
+      await loadAndRenderOrders(false);
+    }
+
+    function getBadgeClass(status) {
+      if (status === "جاري الإعداد") return "badge prep";
+      if (status === "الاكتمال" || status === "مكتمل") return "badge done";
+      return "badge";
+    }
+
+    async function loadAndRenderOrders(checkNew = true) {
+      try {
+        const orders = await fetchOrdersFromCloud();
+        const grid = document.getElementById("ordersGrid");
+
+        if (checkNew && hasLoadedInitialOrders) {
+          const newlyArrived = orders.filter((o) => !knownOrderIds.has(o.id));
+          if (newlyArrived.length > 0) {
+            startRingingAlert(newlyArrived[0]);
+          }
+        }
+        knownOrderIds = new Set(orders.map((o) => o.id));
+        hasLoadedInitialOrders = true;
+
+        if (orders.length === 0) {
+          grid.innerHTML = `<p style="color: var(--muted);">لا توجد طلبات واردة حالياً.</p>`;
+          return;
+        }
+
+        grid.innerHTML = "";
+        orders.forEach((order) => {
+          const card = document.createElement("div");
+          card.className = "order-card";
+          const itemsHtml = (order.items || [])
+            .map((it) => `<div>• ${it.name} × ${it.qty} (${formatIQD(it.price * it.qty)})</div>`)
+            .join("");
+
+          const notesHtml = order.notes
+            ? `<div class="notes-box">ملاحظات: ${order.notes}</div>`
+            : "";
+
+          card.innerHTML = `
+            <div class="order-top">
+              <strong>${order.id}</strong>
+              <span class="${getBadgeClass(order.status)}">${order.status || "القبول"}</span>
+            </div>
+            <div style="font-size: 0.88rem;">
+              <div><strong>الزبون:</strong> ${order.customerName || "زبون"}</div>
+              <div><strong>الهاتف:</strong> <span style="color: #4ade80; font-weight: 700;">${order.phone}</span></div>
+              <div><strong>العنوان:</strong> ${order.address}</div>
+              <div style="color: var(--muted); font-size: 0.8rem;">${order.createdAt || ""}</div>
+            </div>
+            ${notesHtml}
+            <div class="order-items">${itemsHtml}</div>
+            <div style="font-weight: 700; color: var(--accent);">المجموع: ${formatIQD(order.total)}</div>
+            <div class="order-actions">
+              <button type="button" class="btn btn-accept accept-btn">القبول</button>
+              <button type="button" class="btn btn-prep prep-btn">جاري الإعداد</button>
+              <button type="button" class="btn btn-complete done-btn">الاكتمال</button>
+            </div>
+          `;
+          card.querySelector(".accept-btn").addEventListener("click", () => updateOrderStatus(order.id, "القبول"));
+          card.querySelector(".prep-btn").addEventListener("click", () => updateOrderStatus(order.id, "جاري الإعداد"));
+          card.querySelector(".done-btn").addEventListener("click", () => updateOrderStatus(order.id, "الاكتمال"));
+          grid.appendChild(card);
+        });
+      } catch (e) {}
+    }
+
+    document.addEventListener("click", unlockAudio, { once: true });
+
+    document.getElementById("testSoundBtn").addEventListener("click", () => {
+      playChimeTone();
+    });
+
+    document.getElementById("dismissAlertBtn").addEventListener("click", stopRingingAlert);
+
+    document.getElementById("kAddItemBtn").addEventListener("click", async () => {
+      const name = document.getElementById("kItemName").value.trim();
+      const price = Number(document.getElementById("kItemPrice").value);
+      const category = document.getElementById("kItemCat").value.trim() || "إضافات";
+
+      if (!name || !price || price <= 0) {
+        alert("يرجى إدخال اسم الصنف وسعر صحيح بالدينار.");
+        return;
+      }
+
+      const newItem = { id: `item-${Date.now()}`, name, price, category };
+      const { error } = await sb.from("menu_items").insert([newItem]);
+
+      if (error) {
+        alert("تعذر إضافة الصنف إلى قاعدة البيانات.");
+        return;
+      }
+
+      document.getElementById("kItemName").value = "";
+      document.getElementById("kItemPrice").value = "";
+      document.getElementById("kItemCat").value = "";
+      alert(`تمت إضافة "${name}" إلى القائمة بنجاح.`);
+    });
+
+    loadAndRenderOrders(false);
+    setInterval(() => loadAndRenderOrders(true), 2500);
+  </script>
+</body>
+</html>
+.getElementById("testSoundBtn").addEventListener("click", () => {
+      playChimeTone();
+    });
+
+    document.getElementById("dismissAlertBtn").addEventListener("click", stopRingingAlert);
+
+    document.getElementById("kAddItemBtn").addEventListener("click", async () => {
+      const name = document.getElementById("kItemName").value.trim();
+      const price = Number(document.getElementById("kItemPrice").value);
+      const category = document.getElementById("kItemCat").value.trim() || "إضافات";
+
+      if (!name || !price || price <= 0) {
+        alert("يرجى إدخال اسم الصنف وسعر صحيح بالدينار.");
+        return;
+      }
+
+      const newItem = { id: `item-${Date.now()}`, name, price, category };
+      const { error } = await sb.from("menu_items").insert([newItem]);
+
+      if (error) {
+        alert("تعذر إضافة الصنف إلى قاعدة البيانات.");
+        return;
+      }
+
+      document.getElementById("kItemName").value = "";
+      document.getElementById("kItemPrice").value = "";
+      document.getElementById("kItemCat").value = "";
+      alert(`تمت إضافة "${name}" إلى القائمة بنجاح.`);
+    });
+
+    setInterval(() => {
+      if (document.getElementById("mainContainer").style.display === "block") {
+        loadAndRenderOrders(true);
+      }
+    }, 2500);
+  </script>
+</body>
+</html>
+tElementById("kItemName").value = "";
+      document.getElementById("kItemPrice").value = "";
+      document.getElementById("kItemCat").value = "";
+      alert(`تمت إضافة "${name}" إلى القائمة بنجاح.`);
+    });
+
+    setInterval(() => {
+      if (document.getElementById("mainContainer").style.display === "block") {
+        loadAndRenderOrders(true);
+      }
+    }, 2500);
+  </script>
+</body>
+</html>
+�خال اسم الصنف وسعر صحيح بالدينار.");
+        return;
+      }
+
+      const items = loadMenu();
+      items.push({ id: `item-${Date.now()}`, name, price, category });
+      localStorage.setItem(MENU_STORAGE_KEY, JSON.stringify(items));
+      if (channel) channel.postMessage({ type: "MENU_UPDATED" });
+
+      document.getElementById("kItemName").value = "";
+      document.getElementById("kItemPrice").value = "";
+      document.getElementById("kItemCat").value = "";
+      alert(`تمت إضافة "${name}" إلى القائمة بنجاح.`);
+    });
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === ORDERS_STORAGE_KEY) renderOrders(true);
+    });
+
+    if (channel) {
+      channel.onmessage = (event) => {
+        if (event.data?.type === "NEW_ORDER") {
+          renderOrders(true);
+          if (event.data.order) startRingingAlert(event.data.order);
+        } else if (event.data?.type === "ORDERS_UPDATED") {
+          renderOrders(false);
+        }
+      };
+    }
+
+    setInterval(() => {
+      if (document.getElementById("mainContainer").style.display === "block") {
+        renderOrders(true);
+      }
+    }, 2000);
+  </script>
+</body>
+</html>
